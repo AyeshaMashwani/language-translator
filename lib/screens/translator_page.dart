@@ -301,10 +301,18 @@ class _TranslatorPageState extends State<TranslatorPage> {
   // ------------------------------------------------------------ clipboard
 
   Future<void> _pasteFromClipboard() async {
-    final data = await Clipboard.getData('text/plain');
-    final text = data?.text;
-    if (text == null || text.isEmpty) return;
-    _setInput(text.length > _maxChars ? text.substring(0, _maxChars) : text);
+    try {
+      final data = await Clipboard.getData('text/plain');
+      final text = data?.text;
+      if (text == null || text.isEmpty) return;
+      _setInput(text.length > _maxChars ? text.substring(0, _maxChars) : text);
+    } catch (_) {
+      // Browsers can block clipboard reading until the user allows it.
+      _toast(
+        'Could not read the clipboard. Allow clipboard access, '
+        'or press Ctrl+V in the input box.',
+      );
+    }
   }
 
   Future<void> _copyToClipboard(
@@ -469,14 +477,20 @@ class _TranslatorPageState extends State<TranslatorPage> {
       _toast('Speech recognition not available');
       return;
     }
-    await _speech.listen(
-      localeId: _src.sttLocale,
-      onResult: (res) {
-        if (!mounted) return;
-        // The input listener handles (debounced) auto-translate.
-        _setInput(res.recognizedWords);
-      },
-    );
+    try {
+      // Reset first: the browser throws if an old session is still open.
+      await _speech.cancel();
+      await _speech.listen(
+        localeId: _src.sttLocale,
+        onResult: (res) {
+          if (!mounted) return;
+          // The input listener handles (debounced) auto-translate.
+          _setInput(res.recognizedWords);
+        },
+      );
+    } catch (_) {
+      _toast('Could not start the microphone. Please try again.');
+    }
     if (mounted) setState(() {});
   }
 

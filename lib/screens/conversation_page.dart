@@ -140,21 +140,27 @@ class _ConversationPageState extends State<ConversationPage> {
       return;
     }
     _finalHandled = false;
-    await _speech.listen(
-      localeId: _side.sttLocale,
-      onResult: (res) {
-        if (!mounted || _finalHandled) return;
-        final String words = res.recognizedWords;
-        _controller.value = TextEditingValue(
-          text: words,
-          selection: TextSelection.collapsed(offset: words.length),
-        );
-        if (res.finalResult) {
-          _finalHandled = true;
-          _send();
-        }
-      },
-    );
+    try {
+      // Reset first: the browser throws if an old session is still open.
+      await _speech.cancel();
+      await _speech.listen(
+        localeId: _side.sttLocale,
+        onResult: (res) {
+          if (!mounted || _finalHandled) return;
+          final String words = res.recognizedWords;
+          _controller.value = TextEditingValue(
+            text: words,
+            selection: TextSelection.collapsed(offset: words.length),
+          );
+          if (res.finalResult) {
+            _finalHandled = true;
+            _send();
+          }
+        },
+      );
+    } catch (_) {
+      _toast('Could not start the microphone. Please try again.');
+    }
     if (mounted) setState(() {});
   }
 
